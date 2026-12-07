@@ -1,0 +1,81 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function verified() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+
+    function owns(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow get: if owns(uid);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    match /usernames/{username} {
+      allow read, write: if false;
+    }
+
+    match /photos/{photoId} {
+      allow get, list: if (resource.data.status == 'published'
+        && resource.data.visibility == 'public')
+        || owns(resource.data.userId);
+
+      allow create, update, delete: if false;
+    }
+
+    match /photoAssets/{assetId} {
+      allow read, write: if false;
+    }
+
+    match /likes/{likeId} {
+      allow get, list: if signedIn()
+        && get(/databases/$(database)/documents/photos/$(resource.data.photoId)).data.status == 'published'
+        && get(/databases/$(database)/documents/photos/$(resource.data.photoId)).data.visibility == 'public';
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['photoId', 'userId', 'createdAt'])
+        && request.resource.data.keys().hasAll(['photoId', 'userId', 'createdAt'])
+        && request.resource.data.userId == request.auth.uid
+        && likeId == request.resource.data.photoId + '_' + request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && get(/databases/$(database)/documents/photos/$(request.resource.data.photoId)).data.status == 'published'
+        && get(/databases/$(database)/documents/photos/$(request.resource.data.photoId)).data.visibility == 'public';
+      allow update: if false;
+      allow delete: if verified() && resource.data.userId == request.auth.uid;
+    }
+
+    match /comments/{commentId} {
+      allow get, list: if resource.data.status == 'visible'
+        && get(/databases/$(database)/documents/photos/$(resource.data.photoId)).data.status == 'published'
+        && get(/databases/$(database)/documents/photos/$(resource.data.photoId)).data.visibility == 'public';
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly([
+          'photoId', 'userId', 'username', 'body', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'photoId', 'userId', 'username', 'body', 'status', 'createdAt'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.body is string
+        && request.resource.data.body.size() >= 1
+        && request.resource.data.body.size() <= 1000
+        && request.resource.data.status == 'visible'
+        && request.resource.data.createdAt == request.time
+        && get(/databases/$(database)/documents/photos/$(request.resource.data.photoId)).data.status == 'published'
+        && get(/databases/$(database)/documents/photos/$(request.resource.data.photoId)).data.visibility == 'public';
+      allow update: if false;
+      allow delete: if verified() && resource.data.userId == request.auth.uid;
+    }
+
+    match /reports/{reportId} {
+      allow read, write: if false;
+    }
+  }
+}

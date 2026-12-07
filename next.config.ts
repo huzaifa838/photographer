@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  allowedDevOrigins: ["127.0.0.1"],
   experimental: {
     agentFeedback: true,
   },
@@ -14,6 +14,23 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https" as const,
+        hostname: "*.googleusercontent.com",
+      },
+      ...(process.env.CLOUDINARY_CLOUD_NAME
+        ? [
+          {
+            protocol: "https" as const,
+            hostname: "res.cloudinary.com",
+            pathname: `/${process.env.CLOUDINARY_CLOUD_NAME}/image/authenticated/**`,
+          },
+        ]
+        : []),
+    ],
   },
 };
 
